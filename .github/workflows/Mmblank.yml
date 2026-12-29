@@ -1,0 +1,72 @@
+name: Bangladesh Forest Survival APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Download project
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Extract project
+        run: |
+          if [ -f bangladesh_forest_survival_project.zip ]; then
+            unzip -o bangladesh_forest_survival_project.zip
+          fi
+
+          if [ -f package.json ]; then
+            echo "PROJECT_DIR=." >> $GITHUB_ENV
+          elif [ -f bangladesh_forest_survival/package.json ]; then
+            echo "PROJECT_DIR=bangladesh_forest_survival" >> $GITHUB_ENV
+          else
+            echo "Project package.json not found"
+            exit 1
+          fi
+
+      - name: Install dependencies
+        run: npm install
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Create Android project
+        run: npx cap add android
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Build Android app
+        run: npm run android:sync
+        working-directory: ${{ env.PROJECT_DIR }}
+
+      - name: Compile APK
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+        working-directory: ${{ env.PROJECT_DIR }}/android
+
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bangladesh-Forest-Survival-APK
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
